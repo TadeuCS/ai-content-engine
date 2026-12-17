@@ -22,6 +22,12 @@
       "type": "object",
       "properties": {
         "content": { "type": "string", "maxLength": 2000 },
+        "allowed_mentions": {
+          "type": "object",
+          "required": ["parse"],
+          "properties": { "parse": { "type": "array", "maxItems": 0 } },
+          "additionalProperties": false
+        },
         "embeds": {
           "type": "array",
           "maxItems": 10,

@@ -1,0 +1,9 @@
+{
+  "ref": "refs/heads/main",
+  "repository": { "full_name": "example-org/sample-service", "default_branch": "main", "html_url": "https://github.com/example-org/sample-service" },
+  "head_commit": { "url": "https://github.com/example-org/sample-service/commit/abc123" },
+  "compare": "https://github.com/example-org/sample-service/compare/aaa...bbb",
+  "commits": [
+    { "id": "abc123", "message": "feat: add retry with jitter to the HTTP client", "added": ["src/retry.ts"], "modified": [], "removed": [] }
+  ]
+}

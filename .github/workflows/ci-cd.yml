@@ -1,0 +1,126 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_IMAGE: node:22.22.2-alpine
+
+jobs:
+  workflows:
+    name: Testes dos workflows N8N
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: test:coverage
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          docker run --rm -m 1500m -v "$PWD:/w:ro" -w /w/tests/workflows "$NODE_IMAGE" \
+            npm run test:coverage 2>&1 | tee "$RUNNER_TEMP/reports/workflows.log"
+      - name: Resumo (testes e cobertura)
+        if: always()
+        run: >
+          docker run --rm -m 256m -v "$PWD:/w:ro" -v "$RUNNER_TEMP/reports:/r:ro" -w /w "$NODE_IMAGE"
+          node scripts/ci-summary.mjs workflows-n8n /r/workflows.log
+          --note "Cobertura V8 por caractere do harness e dos nós Code (coverage.mjs)."
+          >> "$GITHUB_STEP_SUMMARY"
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-workflows
+          path: ${{ runner.temp }}/reports/workflows.log
+
+  node-packages:
+    name: Lint, tipos e testes (${{ matrix.pkg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg: [renderer, stubs]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: npm ci, lint, typecheck e cobertura
+        shell: bash
+        env:
+          PKG: ${{ matrix.pkg }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          docker run --rm -m 1500m -e HOME=/tmp -e npm_config_cache=/tmp/npm \
+            -v "$PWD:/w" -w "/w/$PKG" "$NODE_IMAGE" \
+            sh -c "npm ci && npm run lint && npm run typecheck && npm run test:coverage" \
+            2>&1 | tee "$RUNNER_TEMP/reports/$PKG.log"
+      - name: Resumo (testes e cobertura)
+        if: always()
+        env:
+          PKG: ${{ matrix.pkg }}
+        run: >
+          docker run --rm -m 256m -v "$PWD:/w:ro" -v "$RUNNER_TEMP/reports:/r:ro" -w /w "$NODE_IMAGE"
+          node scripts/ci-summary.mjs "$PKG" "/r/$PKG.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.pkg }}
+          path: |
+            ${{ runner.temp }}/reports/${{ matrix.pkg }}.log
+            ${{ matrix.pkg }}/coverage/lcov.info
+
+  infra:
+    name: Testes de infraestrutura
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: compose config
+        run: docker compose --profile render --env-file .env.example config -q
+      - name: tests/infra
+        run: bash scripts/test-infra.sh
+      - name: testes dos scripts
+        run: bash scripts/test/test_scripts.sh
+      - name: shellcheck
+        run: docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:stable scripts/*.sh scripts/test/*.sh
+      - name: hadolint
+        run: |
+          for f in renderer/Dockerfile stubs/Dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.12.0 < "$f"
+          done
+      - name: yq (YAML válido)
+        run: docker run --rm -v "$PWD:/w:ro" -w /w mikefarah/yq:4.44.3 '.' docker-compose.yml .github/workflows/ci-cd.yml .gitlab-ci.yml >/dev/null
+
+  sast:
+    name: SAST e segredos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.21.2 detect --source /repo --no-banner --redact --no-git
+      - name: semgrep
+        run: >
+          docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.97.0
+          semgrep scan --config p/javascript --config p/secrets --config p/dockerfile --config p/github-actions --error /src
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7
+      - name: zizmor
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/zizmorcore/zizmor:1.16.0 .github/workflows

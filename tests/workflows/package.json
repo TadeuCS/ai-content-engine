@@ -1,0 +1,10 @@
+{
+  "name": "ai-content-engine-workflow-tests",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test \"*.test.mjs\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"harness.mjs\" --test-coverage-include=\"graph.mjs\" --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 \"*.test.mjs\""
+  }
+}

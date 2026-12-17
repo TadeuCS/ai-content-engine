@@ -1,0 +1,7 @@
+{
+  "ref": "refs/heads/main",
+  "repository": { "full_name": "example-org/sample-service", "default_branch": "main", "html_url": "https://github.com/example-org/sample-service" },
+  "commits": [
+    { "id": "999", "message": "chore: bump deps", "added": [], "modified": ["package.json"], "removed": [] }
+  ]
+}
