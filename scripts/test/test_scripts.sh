@@ -39,19 +39,19 @@ logged() { # nome, padrão no log
 
 : >"$FAKE_LOG"
 expect "import --dry-run não chama docker" 0 bash "$ROOT/scripts/import-workflows.sh" --dry-run
-[[ ! -s "$FAKE_LOG" ]] && echo "ok   - import --dry-run sem efeito" || { echo "FAIL - import --dry-run chamou docker"; fails=$((fails+1)); }
+if [[ ! -s "$FAKE_LOG" ]]; then echo "ok   - import --dry-run sem efeito"; else echo "FAIL - import --dry-run chamou docker"; fails=$((fails+1)); fi
 expect "import executa n8n import:workflow" 0 bash "$ROOT/scripts/import-workflows.sh"
 logged "import usa --separate e /workflows" "import:workflow --separate --input=/workflows"
 expect "import rejeita flag desconhecida" 2 bash "$ROOT/scripts/import-workflows.sh" --nope
 
 : >"$FAKE_LOG"
 expect "export --dry-run não chama docker" 0 bash "$ROOT/scripts/export-workflows.sh" --dry-run
-[[ ! -s "$FAKE_LOG" ]] && echo "ok   - export --dry-run sem efeito" || { echo "FAIL - export --dry-run chamou docker"; fails=$((fails+1)); }
+if [[ ! -s "$FAKE_LOG" ]]; then echo "ok   - export --dry-run sem efeito"; else echo "FAIL - export --dry-run chamou docker"; fails=$((fails+1)); fi
 expect "export rejeita flag desconhecida" 2 bash "$ROOT/scripts/export-workflows.sh" --nope
 
 : >"$FAKE_LOG"
 expect "smoke --dry-run lista checagens" 0 bash "$ROOT/scripts/smoke.sh" --dry-run
-grep -q "healthz" "$TMP/out" && echo "ok   - smoke --dry-run descreve healthz" || { echo "FAIL - smoke dry-run"; fails=$((fails+1)); }
+if grep -q "healthz" "$TMP/out"; then echo "ok   - smoke --dry-run descreve healthz"; else echo "FAIL - smoke dry-run"; fails=$((fails+1)); fi
 expect "smoke passa sem chamada ao LinkedIn" 0 env WEBHOOK_SECRET=change-me-dev-only bash "$ROOT/scripts/smoke.sh"
 logged "smoke envia assinatura HMAC" "X-Hub-Signature-256: sha256="
 expect "smoke falha se /__calls tem chamada ao LinkedIn" 1 env FAKE_CALLS='{"calls":[{"path":"/linkedin/rest/posts"}]}' WEBHOOK_SECRET=x bash "$ROOT/scripts/smoke.sh"

@@ -32,7 +32,7 @@ check() { # nome, aceitos, obtido
 
 for svc_port in renderer:8088 stubs:8099; do
   body="$(inside "${svc_port%%:*}" "http://127.0.0.1:${svc_port##*:}/healthz" || true)"
-  [[ "$body" == *'"ok"'* ]] && echo "ok   - ${svc_port%%:*} healthz" || { echo "FAIL - ${svc_port%%:*} healthz: $body" >&2; failed=1; }
+  if [[ "$body" == *'"ok"'* ]]; then echo "ok   - ${svc_port%%:*} healthz"; else echo "FAIL - ${svc_port%%:*} healthz: $body" >&2; failed=1; fi
 done
 
 check "n8n healthz" "200" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$N8N_URL/healthz" || true)"
