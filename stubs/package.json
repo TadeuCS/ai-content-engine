@@ -1,0 +1,23 @@
+{
+  "name": "ai-content-engine-stubs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servidor fake (LinkedIn, Discord, LLM, GitHub, LangSmith) para o ai-content-engine. Nunca fala com serviços reais.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.17.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.18.0",
+    "yaml": "^2.6.1"
+  }
+}

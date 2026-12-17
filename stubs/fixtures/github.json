@@ -1,0 +1,19 @@
+{
+  "commits": [
+    { "sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", "message": "feat: add circuit breaker dashboard", "author": "Dev Exemplo", "daysAgo": 1 },
+    { "sha": "b2c3d4e5f60718293a4b5c6d7e8f901234567890", "message": "fix: handle empty metrics window", "author": "Dev Exemplo", "daysAgo": 2 },
+    { "sha": "c3d4e5f60718293a4b5c6d7e8f90123456789012", "message": "docs: update ADR 0004", "author": "Dev Exemplo", "daysAgo": 4 },
+    { "sha": "d4e5f60718293a4b5c6d7e8f9012345678901234", "message": "chore: bump dependencies", "author": "Dev Exemplo", "daysAgo": 6 },
+    { "sha": "e5f60718293a4b5c6d7e8f901234567890123456", "message": "feat: initial release pipeline", "author": "Dev Exemplo", "daysAgo": 20 }
+  ],
+  "pulls": [
+    { "number": 12, "title": "feat: dashboard de circuit breakers", "daysAgo": 2, "merged": true },
+    { "number": 11, "title": "fix: janela de métricas vazia", "daysAgo": 3, "merged": true },
+    { "number": 10, "title": "wip: experimento descartado", "daysAgo": 5, "merged": false },
+    { "number": 7, "title": "feat: pipeline inicial", "daysAgo": 25, "merged": true }
+  ],
+  "releases": [
+    { "tag": "v0.2.0", "name": "v0.2.0 - dashboard", "daysAgo": 3 },
+    { "tag": "v0.1.0", "name": "v0.1.0 - primeira versão", "daysAgo": 30 }
+  ]
+}
