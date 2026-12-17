@@ -1,0 +1,25 @@
+{
+  "name": "renderer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Serviço HTTP que extrai blocos Mermaid, renderiza via Kroki e gera card SVG de métricas.",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-coverage-exclude=\"src/index.ts\" --test-coverage-lines=90 --test-coverage-branches=90 --test-coverage-functions=90 \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "ajv": "^8.17.0",
+    "ajv-formats": "^3.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}
