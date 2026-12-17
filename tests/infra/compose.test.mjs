@@ -57,6 +57,27 @@ describe('compose renderizado', () => {
   });
 });
 
+describe('endurecimento de rede e privilégios', () => {
+  test('kroki e kroki-mermaid ficam só em rede interna sem egress', () => {
+    for (const s of ['kroki', 'kroki-mermaid']) {
+      const nets = Object.keys(services[s].networks);
+      assert.deepEqual(nets, ['render-isolated'], `${s} fora da rede isolada`);
+    }
+    assert.equal(compose.networks['render-isolated'].internal, true);
+  });
+
+  test('o renderer alcança o kroki pela rede isolada e continua na rede interna', () => {
+    assert.deepEqual(Object.keys(services.renderer.networks).sort(), ['internal', 'render-isolated']);
+  });
+
+  test('renderer e stubs rodam sem capabilities e sem novos privilégios', () => {
+    for (const s of ['renderer', 'stubs']) {
+      assert.deepEqual(services[s].cap_drop, ['ALL'], `${s} sem cap_drop`);
+      assert.ok(services[s].security_opt.includes('no-new-privileges:true'), `${s} sem no-new-privileges`);
+    }
+  });
+});
+
 describe('n8n em queue mode', () => {
   const critical = [
     'DB_TYPE',

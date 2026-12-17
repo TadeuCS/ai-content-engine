@@ -123,14 +123,14 @@ services:
     profiles: [render]
     restart: unless-stopped
     mem_limit: 512m
-    networks: [internal]
+    networks: [render-isolated]
 
   kroki:
     image: yuzutech/kroki:0.27.0
     profiles: [render]
     restart: unless-stopped
     mem_limit: 384m
-    networks: [internal]
+    networks: [render-isolated]
     environment:
       KROKI_MERMAID_HOST: kroki-mermaid
     depends_on:
@@ -142,7 +142,10 @@ services:
     image: ai-content-engine/renderer:0.1.0
     restart: unless-stopped
     mem_limit: 128m
-    networks: [internal]
+    networks: [internal, render-isolated]
+    # Verificado em docker run one-shot (healthz ok) com estas restrições.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
       PORT: "8088"
       HOST: 0.0.0.0
@@ -160,6 +163,9 @@ services:
     restart: unless-stopped
     mem_limit: 96m
     networks: [internal]
+    # Verificado em docker run one-shot (healthz ok) com estas restrições.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
       PORT: "8099"
       HOST: 0.0.0.0
@@ -171,6 +177,9 @@ services:
 
 networks:
   internal: {}
+  # Sem rota para fora: kroki/kroki-mermaid só falam com o renderer (ADR 0004).
+  render-isolated:
+    internal: true
 
 volumes:
   n8n_data:

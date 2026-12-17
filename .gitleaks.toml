@@ -1,10 +1,12 @@
 # Entradas sintéticas dos testes de redação (Code "Redact"); nenhum segredo real.
+# Allowlist por valor exato (não por arquivo): qualquer OUTRO segredo falso colado nesses
+# arquivos continua sendo detectado.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "fixtures e testes de redação com tokens falsos"
-paths = [
-  '''tests/workflows/fixtures/pull-request-merged\.json''',
-  '''tests/workflows/code-nodes\.test\.mjs''',
+description = "dois valores sintéticos exatos usados nos testes de redação"
+regexes = [
+  '''ghp_abcdefghijklmnopqrstuvwxyz0123456789''',
+  '''-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----''',
 ]
