@@ -1,0 +1,10 @@
+# Entradas sintéticas dos testes de redação (Code "Redact"); nenhum segredo real.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "fixtures e testes de redação com tokens falsos"
+paths = [
+  '''tests/workflows/fixtures/pull-request-merged\.json''',
+  '''tests/workflows/code-nodes\.test\.mjs''',
+]

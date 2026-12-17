@@ -38,14 +38,16 @@ flowchart LR
 | `scripts/` | `import-workflows.sh`, `export-workflows.sh`, `smoke.sh`, `test-infra.sh` |
 | `tests/` | `workflows/` (lógica dos nós em `vm`) e `infra/` (compose, env, Dockerfiles) |
 
+O `sonar-project.properties` lê a cobertura `renderer/coverage/lcov.info` e `stubs/coverage/lcov.info`, gerada por `npm run test:coverage` em cada pacote.
+
 ## Como rodar os testes (somente via Docker one-shot)
 
 Use sempre `-m 1500m` e um container por vez; confira `free -h` antes.
 
 ```bash
-docker run --rm -m 1500m -v "$PWD:/w:ro" -w /w node:22.22.2-alpine node --test "tests/workflows/*.test.mjs"
+docker run --rm -m 1500m -v "$PWD:/w:ro" -w /w/tests/workflows node:22.22.2-alpine npm run test:coverage
 docker run --rm -m 1500m -u "$(id -u):$(id -g)" -e HOME=/tmp -e npm_config_cache=/tmp/npm \
-  -v "$PWD:/w" -w /w/renderer node:22.22.2-alpine sh -c "npm ci && npm run lint && npm run test:coverage"
+  -v "$PWD:/w" -w /w/renderer node:22.22.2-alpine sh -c "npm ci && npm run lint && npm run typecheck && npm run test:coverage"
 # idem para stubs/
 bash scripts/test-infra.sh          # compose config --format json + tests/infra (sem `compose up`)
 bash scripts/test/test_scripts.sh   # import/export/smoke com docker e curl falsos
