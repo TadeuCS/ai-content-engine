@@ -96,7 +96,7 @@ describe('n8n em queue mode', () => {
 
   test('LINKEDIN_DRY_RUN fica true por padrão', () => {
     assert.equal(envOf('n8n').LINKEDIN_DRY_RUN, 'true');
-    assert.match(raw, /LINKEDIN_DRY_RUN=\$\{LINKEDIN_DRY_RUN:-true\}/);
+    assert.match(raw, /LINKEDIN_DRY_RUN: \$\{LINKEDIN_DRY_RUN:-true\}/);
   });
 
   test('N8N_ENCRYPTION_KEY e senhas são obrigatórias no compose', () => {

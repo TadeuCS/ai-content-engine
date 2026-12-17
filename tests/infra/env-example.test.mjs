@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const text = readFileSync('.env.example', 'utf8');
 const vars = Object.fromEntries(
-  text.split('\n').filter((l) => /^[A-Z_]+=/.test(l)).map((l) => l.split(/=(.*)/s).slice(0, 2)),
+  text.split('\n').filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => l.split(/=(.*)/s).slice(0, 2)),
 );
 
 describe('.env.example', () => {
