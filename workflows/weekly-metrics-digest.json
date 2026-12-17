@@ -1,0 +1,1175 @@
+{
+  "name": "Weekly metrics digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cron",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "6c1be6ca-c0d9-e65d-13b9-ac127a939496",
+      "name": "Every Monday 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Um item por repositório owner/name de GITHUB_DIGEST_REPOS, janela dos últimos 7 dias.\nconst repos = String($env.GITHUB_DIGEST_REPOS || '')\n  .split(',')\n  .map((r) => r.trim())\n  .filter((r) => /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(r));\nconst end = new Date();\nconst start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);\nreturn repos.map((repo) => ({\n  json: { repo, since: start.toISOString(), weekStart: start.toISOString().slice(0, 10), weekEnd: end.toISOString().slice(0, 10) },\n}));"
+      },
+      "id": "4edc7f27-e6fc-e440-4d5c-bfc664bb1ae5",
+      "name": "List repos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "sendHeaders": true,
+        "sendBody": false,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.GITHUB_API_BASE_URL}}/repos/{{$json.repo}}/commits?since={{$json.since}}&per_page=100",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.GITHUB_TOKEN}}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        }
+      },
+      "id": "c148b740-a029-38f8-436b-7153f85bb0cc",
+      "name": "GitHub commits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "sendHeaders": true,
+        "sendBody": false,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.GITHUB_API_BASE_URL}}/repos/{{$json.repo}}/pulls?state=closed&sort=updated&direction=desc&per_page=100",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.GITHUB_TOKEN}}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        }
+      },
+      "id": "62bcbe3f-e5f5-c669-76c2-6c3ec501e78b",
+      "name": "GitHub pull requests",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        200
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "sendHeaders": true,
+        "sendBody": false,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.GITHUB_API_BASE_URL}}/repos/{{$json.repo}}/releases?per_page=30",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.GITHUB_TOKEN}}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        }
+      },
+      "id": "dbbb96ad-0a83-ff75-532e-6e6e77fd9e2d",
+      "name": "GitHub releases",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        400
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "2da0a708-985d-561a-ec57-46ec700bacf6",
+      "name": "Merge GitHub data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1935e262-0225-0c75-ccaa-7fdedff5ff3f",
+              "leftValue": "={{ String($env.LANGSMITH_API_KEY || '') !== '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8da4af81-b82e-eed7-818b-e7e44d9128fa",
+      "name": "LangSmith enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "sendHeaders": true,
+        "sendBody": false,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.LANGSMITH_API_BASE_URL}}/api/v1/runs/stats",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-key",
+              "value": "={{$env.LANGSMITH_API_KEY}}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "start_time",
+              "value": "={{ $('List repos').first().json.since }}"
+            }
+          ]
+        }
+      },
+      "id": "edacf711-e5ad-d4e5-55d2-a9c61f7fb395",
+      "name": "LangSmith stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Agrega commits/PRs/releases (+ LangSmith opcional) em MetricsDigest (C3).\nconst window = $('List repos').first().json;\nconst since = Date.parse(window.since);\nconst repoOf = (url) => ((String(url || '').match(/^https?:\\/\\/[^/]+\\/([^/]+\\/[^/]+)\\//) || [])[1]) || 'desconhecido';\nconst perRepo = {};\nlet commits = 0;\nlet pullRequestsMerged = 0;\nlet releases = 0;\nfor (const { json: j } of $('Merge GitHub data').all()) {\n  if (j.commit && j.html_url) {\n    commits += 1;\n    const name = repoOf(j.html_url);\n    perRepo[name] = (perRepo[name] || 0) + 1;\n  } else if (j.tag_name) {\n    if (Date.parse(j.published_at) >= since) releases += 1;\n  } else if ('merged_at' in j) {\n    if (j.merged_at && Date.parse(j.merged_at) >= since) pullRequestsMerged += 1;\n  }\n}\nconst topRepositories = Object.entries(perRepo)\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 5)\n  .map(([name, count]) => ({ name, commits: count }));\nlet langsmith = null;\nconst stats = $input.all().map((i) => i.json).find((j) => typeof j.run_count === 'number');\nif (stats) {\n  langsmith = {\n    runs: stats.run_count,\n    errorRate: Math.min(1, Math.max(0, Number(stats.error_rate) || 0)),\n    p95LatencyMs: Number(stats.latency_p95_ms) || 0,\n    totalCostUsd: Number(stats.total_cost) || 0,\n  };\n}\nconst digest = { weekStart: window.weekStart, weekEnd: window.weekEnd, github: { commits, pullRequestsMerged, releases, topRepositories }, langsmith };\nlet context;\nif (commits + pullRequestsMerged + releases === 0) {\n  context = 'Semana de ' + digest.weekStart + ' a ' + digest.weekEnd + ': sem atividade registrada nos repositórios monitorados.';\n} else {\n  context =\n    'Semana de ' + digest.weekStart + ' a ' + digest.weekEnd + ': ' + commits + ' commits, ' + pullRequestsMerged + ' PRs mesclados, ' + releases + ' releases. ' +\n    'Repositórios mais ativos: ' + topRepositories.map((r) => r.name + ' (' + r.commits + ')').join(', ') + '.';\n}\nif (langsmith) {\n  context +=\n    ' LangSmith: ' + langsmith.runs + ' execuções, taxa de erro ' + (langsmith.errorRate * 100).toFixed(1) + '%, p95 ' + langsmith.p95LatencyMs + ' ms, custo US$ ' + langsmith.totalCostUsd + '.';\n}\nreturn [{ json: { source: 'weekly', deliveryId: null, repository: null, link: null, digest, context, markdown: '', revision: 0, note: '' } }];"
+      },
+      "id": "9ae13d2c-1be8-f54b-085e-fa704ea4d7ee",
+      "name": "Aggregate metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Monta { prompt, taskType } no contrato do roteador LLM (Projeto 2).\nconst REDACT_PATTERNS = [\n  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,\n  /https?:\\/\\/(?:discord(?:app)?\\.com)\\/api\\/webhooks\\/\\S+/g,\n  /\\bgithub_pat_[A-Za-z0-9_]{20,}/g,\n  /\\bgh[opsur]_[A-Za-z0-9]{20,}/g,\n  /\\bsk-[A-Za-z0-9_-]{16,}/g,\n  /\\bAKIA[0-9A-Z]{16}\\b/g,\n  /\\bxox[abprs]-[A-Za-z0-9-]{10,}/g,\n  /\\bBearer\\s+[A-Za-z0-9._~+\\/=-]{12,}/gi,\n  /\\b(?:secret|token|password|passwd|api[_-]?key)\\b\\s*[:=]\\s*\\S+/gi,\n];\nconst redact = (text) => REDACT_PATTERNS.reduce((acc, re) => acc.replace(re, '[REDACTED]'), String(text ?? ''));\nconst base = $('Aggregate metrics').first().json;\nconst current = $input.first().json;\nconst revision = Number.isInteger(current.revision) ? current.revision : 0;\nconst SYSTEM = [\n  'Você é um AI Engineer Specialist brasileiro escrevendo no LinkedIn para Tech Leads, Arquitetos e Recrutadores técnicos.',\n  'Transforme o evento técnico abaixo (commit, ADR, spec ou benchmark) em um post objetivo em pt-BR.',\n  '',\n  'Regras:',\n  '1. Hook forte nas 2 primeiras linhas (sem clichês como \"No mundo atual\" ou \"A IA veio para ficar\").',\n  '2. Explique o PROBLEMA real de engenharia, a DECISÃO arquitetural (trade-offs) e o RESULTADO concreto.',\n  '3. Use bullet points curtos e legíveis no celular.',\n  '4. Máximo de 1.300 a 1.800 caracteres.',\n  '5. Termine com uma pergunta técnica aberta + link do repositório (quando aplicável) + 4 hashtags relevantes (#AIEngineering #SoftwareArchitecture #Java #DevOps).',\n].join('\\n');\nlet prompt = SYSTEM + '\\n\\nEvento (' + base.source + ')' + (base.repository ? ' em ' + base.repository : '') + ':\\n' + base.context;\nif (base.link) prompt += '\\n\\nLink: ' + base.link;\nif (current.draft && current.draft.body) {\n  prompt += '\\n\\nRascunho anterior:\\n' + current.draft.body + '\\n\\nAjuste solicitado pelo revisor: ' + redact(current.note).slice(0, 500);\n}\nreturn [{ json: { prompt, taskType: $env.LLM_TASK_TYPE || 'summarization', revision } }];"
+      },
+      "id": "aab53081-ab63-e054-0216-dcddf9b725e0",
+      "name": "Prepare prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "sendHeaders": false,
+        "sendBody": true,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.LLM_BASE_URL}}/api/v1/chat/completions",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ prompt: $json.prompt, taskType: $json.taskType }) }}"
+      },
+      "id": "a9f3eb5b-c044-f42b-0f01-9cacfe002cd2",
+      "name": "Draft with LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1820,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Converte a resposta do LLM em PostDraft (contrato C2).\nconst base = $('Aggregate metrics').first().json;\nconst revision = $('Prepare prompt').first().json.revision;\nconst content = String($input.first().json.content || '').trim();\nif (!content) throw new Error('Resposta do LLM sem content');\nconst hashtags = [];\nfor (const tag of content.match(/#[A-Za-z0-9]+/g) || []) {\n  if (!hashtags.some((h) => h.toLowerCase() === tag.toLowerCase())) hashtags.push(tag);\n}\nfor (const tag of ['#AIEngineering', '#SoftwareArchitecture', '#DevOps', '#Java']) {\n  if (!hashtags.some((h) => h.toLowerCase() === tag.toLowerCase())) hashtags.push(tag);\n}\nconst lines = content.split('\\n');\nwhile (lines.length && (lines[lines.length - 1].trim() === '' || /^\\s*(#\\S+\\s*)+$/.test(lines[lines.length - 1]))) lines.pop();\nconst body = lines.join('\\n').trim().slice(0, 3000);\nif (body.length < 300) throw new Error('Conteúdo do LLM curto demais para um post (mínimo 300 caracteres)');\nconst firstLine = body.split('\\n').find((l) => l.trim() !== '') || '';\nconst title = firstLine.replace(/^[#>*\\-\\s]+/, '').replace(/\\*+/g, '').trim().slice(0, 120) || 'Novo post';\nconst draft = {\n  source: base.source,\n  deliveryId: base.deliveryId || null,\n  repository: base.repository || null,\n  title,\n  body,\n  hashtags: hashtags.slice(0, 4),\n  link: base.link || null,\n  imageUrl: null,\n  revision,\n  dryRun: $env.LINKEDIN_DRY_RUN !== 'false',\n};\nreturn [{ json: { draft, hasMarkdown: /```mermaid/.test(base.markdown || ''), markdown: base.markdown || '' } }];"
+      },
+      "id": "0b988c2f-412f-c1e1-f19d-c5d45efb25b0",
+      "name": "Build draft",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "sendHeaders": false,
+        "sendBody": true,
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        },
+        "url": "={{$env.RENDERER_URL}}/cards/metrics",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Aggregate metrics').first().json.digest) }}"
+      },
+      "id": "89904b5f-e0de-78be-be0c-8a67c0bf6edc",
+      "name": "Render metrics card",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Monta o embed do Discord com links de aprovação assinados (HMAC por execução + decisão).\nconst crypto = require('crypto');\nconst draft = $('Build draft').first().json.draft;\nconst secret = String($env.APPROVAL_HMAC_SECRET || '');\nif (!secret) throw new Error('APPROVAL_HMAC_SECRET não configurado');\nconst input = $input.first();\nconst executionId = String($execution.id);\nconst token = (decision) => crypto.createHmac('sha256', secret).update(executionId + ':' + decision).digest('hex');\nconst url = (decision, extra) => $execution.resumeUrl + '?decision=' + decision + (extra || '') + '&token=' + token(decision);\nconst note = encodeURIComponent('Reescreva com mais detalhes técnicos');\nconst bin = input.binary && input.binary.data;\nconst isPng = !!bin && /png/.test(String(bin.mimeType || ''));\nconst embed = {\n  title: draft.title.slice(0, 256),\n  description: (draft.body + '\\n\\n' + draft.hashtags.join(' ') + (draft.link ? '\\n' + draft.link : '')).slice(0, 4000),\n  color: 0x38bdf8,\n  fields: [\n    {\n      name: 'Ações',\n      value: [\n        '[Aprovar](' + url('approve') + ')',\n        '[Descartar](' + url('discard') + ')',\n        '[Pedir revisão](' + url('revise', '&note=' + note) + ')',\n      ].join('\\n'),\n    },\n  ],\n  footer: { text: 'revisão ' + draft.revision + '/2' + (draft.dryRun ? ' · dry-run: nada será publicado' : ' · PUBLICAÇÃO REAL') },\n};\nif (isPng) embed.image = { url: 'attachment://diagram.png' };\nconst out = { json: { draft, hasImage: !!bin, payloadJson: JSON.stringify({ username: 'Content Engine', content: 'Novo rascunho para aprovação', embeds: [embed] }) } };\nif (bin) {\n  bin.fileName = isPng ? 'diagram.png' : 'card.svg';\n  out.binary = { data: bin };\n}\nreturn [out];"
+      },
+      "id": "1ff52370-ed36-5c5e-dca7-a0895273a513",
+      "name": "Build preview",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c3b4b428-bc4e-204e-f329-2fcc5dd0c62d",
+              "leftValue": "={{ $json.hasImage }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9da7e2c4-7695-3d52-8148-b01090b74d20",
+      "name": "Has image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "sendHeaders": false,
+        "sendBody": true,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.DISCORD_WEBHOOK_URL}}",
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files[0]",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "payload_json",
+              "value": "={{ $json.payloadJson }}"
+            }
+          ]
+        }
+      },
+      "id": "1e81c67c-74b7-695b-ada7-5fcd010d5982",
+      "name": "Discord preview (image)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "sendHeaders": false,
+        "sendBody": true,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.DISCORD_WEBHOOK_URL}}",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payloadJson }}"
+      },
+      "id": "7496eb64-12cb-3228-62c6-b45d1ff8c719",
+      "name": "Discord preview",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "GET",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 48,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "id": "81c34e77-1224-f65e-e5c4-c2928d532f2a",
+      "name": "Await approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3380,
+        0
+      ],
+      "webhookId": "f36b132b-096b-e47f-e267-f8785515b565"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Valida decision+token em tempo constante; qualquer falha (ou expiração) termina sem publicar.\nconst crypto = require('crypto');\nconst query = $input.first().json.query || {};\nconst decision = String(query.decision || '');\nconst token = String(query.token || '');\nconst secret = String($env.APPROVAL_HMAC_SECRET || '');\nconst draft = $('Build preview').first().json.draft;\nlet valid = false;\nif (secret && ['approve', 'discard', 'revise'].includes(decision)) {\n  const expected = Buffer.from(crypto.createHmac('sha256', secret).update(String($execution.id) + ':' + decision).digest('hex'));\n  const actual = Buffer.from(token);\n  valid = actual.length === expected.length && crypto.timingSafeEqual(actual, expected);\n}\nreturn [{ json: { valid, decision: valid ? decision : null, note: String(query.note || '').slice(0, 500), draft, revision: draft.revision } }];"
+      },
+      "id": "f61b9856-3cb2-f28b-ab96-47cafa808058",
+      "name": "Verify approval token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e64acf5b-4c2b-1270-5ccb-a487df564baa",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5f19900b-d78d-0b49-c0d3-e9fab6847ed9",
+      "name": "Valid decision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3900,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "870b06f9-9881-23e1-f91f-8a1f977c9f04",
+      "name": "Invalid or expired token",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "01e4ad35-e3c2-19dd-4d0d-d6d813305cf1",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "approve",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "58e2247d-d3a8-cc55-4417-d3456f76442e",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "discard",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "discard"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "3899c2ff-695c-8405-6ab8-1c05c278f19c",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "revise",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "revise"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "107b93f7-7919-8a84-8029-a550bd4ed2d0",
+      "name": "Decision?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        4160,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5d5fbe88-0f62-680a-14a5-e3979a19c861",
+      "name": "Discarded",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $input.first().json;\nconst canRevise = input.revision < 2;\nreturn [{ json: { canRevise, revision: canRevise ? input.revision + 1 : input.revision, note: input.note, draft: input.draft } }];"
+      },
+      "id": "3f3ef665-bafd-62ba-04bd-7b4469431c72",
+      "name": "Check revisions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "986b145e-832c-851e-3fab-9fc1cba11bbd",
+              "leftValue": "={{ $json.canRevise }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "962f103c-f8ff-c77a-f6aa-a7e3bd9e77a3",
+      "name": "Can revise?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4680,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2d493dd4-2c02-7259-925b-5d2a912604a4",
+      "name": "Revision limit reached",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4940,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "8f6d4b0d-cb35-9cd3-611b-5d6fa36604e8",
+              "leftValue": "={{ $json.draft.dryRun !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "94bdd4b7-0677-04f8-0409-e14e64b5c980",
+      "name": "Dry run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4420,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Ramo dry-run: nenhuma chamada de rede.\nconst draft = $input.first().json.draft;\nreturn [{ json: { published: false, dryRun: true, message: 'dry-run: post \"' + draft.title + '\" aprovado, nada foi enviado ao LinkedIn' } }];"
+      },
+      "id": "90bedeaa-9fcb-cf0f-c0bc-3d18fd122e61",
+      "name": "Log dry run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Só é alcançado pelo ramo false de \"Dry run?\" (dryRun === false explícito).\nconst draft = $input.first().json.draft;\nconst commentary = draft.body + (draft.link ? '\\n\\n' + draft.link : '') + '\\n\\n' + draft.hashtags.join(' ');\nconst requestBody = {\n  author: String($env.LINKEDIN_AUTHOR_URN || ''),\n  commentary,\n  visibility: 'PUBLIC',\n  distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },\n  lifecycleState: 'PUBLISHED',\n  isReshareDisabledByAuthor: false,\n};\nreturn [{ json: { requestBody: JSON.stringify(requestBody) } }];"
+      },
+      "id": "fac07109-f78b-2071-3081-97b9557b9ff5",
+      "name": "Build LinkedIn request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4680,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "sendHeaders": true,
+        "sendBody": true,
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        },
+        "url": "={{$env.LINKEDIN_API_BASE_URL}}/rest/posts",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.LINKEDIN_ACCESS_TOKEN}}"
+            },
+            {
+              "name": "LinkedIn-Version",
+              "value": "202411"
+            },
+            {
+              "name": "X-Restli-Protocol-Version",
+              "value": "2.0.0"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}"
+      },
+      "id": "511e80bd-8f63-c878-9d9d-8ecbd49ad8b7",
+      "name": "Publish to LinkedIn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4940,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const draft = $('Verify approval token').first().json.draft;\nconst result = $input.first().json;\nlet content;\nif (result.dryRun === true) {\n  content = 'Dry-run concluído para \"' + draft.title + '\": nada foi enviado ao LinkedIn.';\n} else {\n  const id = (result.headers && result.headers['x-restli-id']) || 'n/d';\n  content = 'Publicado no LinkedIn: \"' + draft.title + '\" (' + id + ').';\n}\nreturn [{ json: { payloadJson: JSON.stringify({ username: 'Content Engine', content }) } }];"
+      },
+      "id": "e4dfe071-8a60-6370-89f6-917049ffeb45",
+      "name": "Build confirmation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4940,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "sendHeaders": false,
+        "sendBody": true,
+        "options": {
+          "timeout": 60000
+        },
+        "url": "={{$env.DISCORD_WEBHOOK_URL}}",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payloadJson }}"
+      },
+      "id": "318c2f3b-32e8-19d7-19eb-f8be4fc0aabb",
+      "name": "Discord confirmation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5200,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Monday 09:00": {
+      "main": [
+        [
+          {
+            "node": "List repos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List repos": {
+      "main": [
+        [
+          {
+            "node": "GitHub commits",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GitHub pull requests",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GitHub releases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub commits": {
+      "main": [
+        [
+          {
+            "node": "Merge GitHub data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub pull requests": {
+      "main": [
+        [
+          {
+            "node": "Merge GitHub data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "GitHub releases": {
+      "main": [
+        [
+          {
+            "node": "Merge GitHub data",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge GitHub data": {
+      "main": [
+        [
+          {
+            "node": "LangSmith enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LangSmith enabled?": {
+      "main": [
+        [
+          {
+            "node": "LangSmith stats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aggregate metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LangSmith stats": {
+      "main": [
+        [
+          {
+            "node": "Aggregate metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate metrics": {
+      "main": [
+        [
+          {
+            "node": "Prepare prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare prompt": {
+      "main": [
+        [
+          {
+            "node": "Draft with LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft with LLM": {
+      "main": [
+        [
+          {
+            "node": "Build draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build draft": {
+      "main": [
+        [
+          {
+            "node": "Render metrics card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render metrics card": {
+      "main": [
+        [
+          {
+            "node": "Build preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build preview": {
+      "main": [
+        [
+          {
+            "node": "Has image?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has image?": {
+      "main": [
+        [
+          {
+            "node": "Discord preview (image)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord preview (image)": {
+      "main": [
+        [
+          {
+            "node": "Await approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord preview": {
+      "main": [
+        [
+          {
+            "node": "Await approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Await approval": {
+      "main": [
+        [
+          {
+            "node": "Verify approval token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify approval token": {
+      "main": [
+        [
+          {
+            "node": "Valid decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid decision?": {
+      "main": [
+        [
+          {
+            "node": "Decision?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid or expired token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision?": {
+      "main": [
+        [
+          {
+            "node": "Dry run?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discarded",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check revisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check revisions": {
+      "main": [
+        [
+          {
+            "node": "Can revise?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can revise?": {
+      "main": [
+        [
+          {
+            "node": "Prepare prompt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Revision limit reached",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dry run?": {
+      "main": [
+        [
+          {
+            "node": "Log dry run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build LinkedIn request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log dry run": {
+      "main": [
+        [
+          {
+            "node": "Build confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build LinkedIn request": {
+      "main": [
+        [
+          {
+            "node": "Publish to LinkedIn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Build confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build confirmation": {
+      "main": [
+        [
+          {
+            "node": "Discord confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "versionId": "778b67bf-3aba-2dec-ca29-7f4366309b30",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

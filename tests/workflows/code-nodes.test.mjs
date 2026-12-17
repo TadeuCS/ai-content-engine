@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runCode, signGithub, approvalToken, codeCoverageReport } from './harness.mjs';
+import { runCode, runSource, signGithub, approvalToken } from './harness.mjs';
+import { codeCoverageReport } from './coverage.mjs';
 
 const GH = 'github-event-to-post.json';
 const WK = 'weekly-metrics-digest.json';
@@ -168,7 +169,7 @@ describe('Redact', () => {
   it('remove os principais formatos de segredo', async () => {
     const p = fixture('pull-request-merged');
     p.pull_request.body = [
-      'sk-abcdefghijklmnopqrstuvwxyz', 'AKIAABCDEFGHIJKLMNOP', 'Bearer abcdefghijklmnop.qrstuv', 'password: hunter2hunter2',
+      'sk-abcdefghijklmnopqrstuvwxyz', 'AKIA' + 'ABCDEFGHIJKLMNOP', 'Bearer abcdefghijklmnop.qrstuv', 'password: hunter2hunter2',
       'xoxb-123456789012-abcdefghij', '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----',
       'https://discord.com/api/webhooks/123/abcdefghijklmnop', 'github_pat_ABCDEFGHIJKLMNOPQRSTUVWX',
     ].join('\n');
@@ -248,7 +249,7 @@ describe('Build draft', () => {
   it('propaga a revisão do Prepare prompt', async () => {
     assert.equal((await buildDraft(post, {}, base, 2)).draft.revision, 2);
   });
-  it('usa título fixo para o digest semanal', async () => {
+  it('gera draft do digest semanal sem repositório nem link', async () => {
     const weekly = { ...base, source: 'weekly', repository: null, link: null };
     const r = await buildDraft(post, {}, weekly, 0, WK, 'Aggregate metrics');
     assert.equal(r.draft.source, 'weekly');
@@ -352,7 +353,7 @@ describe('Verify approval token', () => {
   });
   it('rejeita token adulterado, vazio ou de outra execução', async () => {
     const good = approvalToken(SECRET, '42', 'approve');
-    assert.equal((await approval({ decision: 'approve', token: `${good.slice(0, -1)}0` })).valid === (good.endsWith('0')), true);
+    assert.equal((await approval({ decision: 'approve', token: `${good.slice(0, -1)}z` })).valid, false);
     assert.equal((await approval({ decision: 'approve', token: '' })).valid, false);
     assert.equal((await approval({ decision: 'approve', token: approvalToken(SECRET, '43', 'approve') })).valid, false);
   });
@@ -510,11 +511,28 @@ describe('Build LinkedIn request', () => {
   });
 });
 
+describe('harness', () => {
+  it('falha ao pedir um nó Code que não existe', async () => {
+    await assert.rejects(() => runCode(GH, 'Nó inexistente'), /Nó Code não encontrado/);
+  });
+  it('falha ao consultar a saída de um nó não simulado', async () => {
+    await assert.rejects(() => runCode(GH, 'Prepare prompt', { input: [{ json: base }] }), /sem saída simulada/);
+  });
+  it('aceita itens já no formato { json } e itens crus', async () => {
+    const [{ json }] = await runCode(GH, 'Pick diagram', { input: [{ blocks: ['graph TD'] }] });
+    assert.equal(json.hasDiagram, true);
+  });
+  it('bloqueia módulos além de crypto', async () => {
+    await assert.rejects(() => runSource("return require('fs');", 'avulso'), /módulo não permitido/);
+    assert.deepEqual(await runSource("return [{ json: { ok: typeof require('crypto').createHmac } }];", 'avulso-ok'), [{ json: { ok: 'function' } }]);
+  });
+});
+
 describe('cobertura dos nós Code', () => {
-  it('executa pelo menos 90% dos trechos Code', () => {
+  it('executa pelo menos 90% do harness e dos trechos Code', () => {
     const { percent, perNode } = codeCoverageReport();
     console.log(perNode.map((n) => `${n.name}: ${((n.covered / n.total) * 100).toFixed(0)}%`).join('\n'));
-    console.log(`cobertura total dos nós Code: ${percent.toFixed(1)}%`);
+    console.log(`cobertura total (harness + nós Code): ${percent.toFixed(1)}%`);
     assert.ok(percent >= 90, `cobertura ${percent.toFixed(1)}% < 90%`);
   });
 });

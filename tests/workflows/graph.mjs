@@ -50,26 +50,29 @@ export function reachableFrom(workflow, starts) {
 }
 
 /**
- * Verifica a regra de segurança: todo caminho de um trigger até `target`
- * precisa passar por `mustPass` e entrar no alvo pelo ramo `falseOutputOf`
- * (saída 1 do IF) quando informado. Retorna a lista de violações.
+ * Verifica a regra de segurança: nenhum caminho do trigger até `target` pode
+ * contornar `mustPass` nem o ramo false (saída 1) do IF `guardIf`.
+ * Retorna a lista de violações (vazia = seguro).
  */
 export function publishGuardViolations(workflow, { target, mustPass, guardIf }) {
-  const all = edges(workflow);
+  const triggers = triggerNames(workflow);
   const violations = [];
-  // Caminho que contorna `mustPass`: busca sem atravessá-lo.
-  const withoutGate = { ...workflow, connections: structuredClone(workflow.connections) };
-  withoutGate.connections = Object.fromEntries(
-    Object.entries(withoutGate.connections).filter(([from]) => from !== mustPass),
-  );
-  if (reachableFrom(withoutGate, triggerNames(workflow)).has(target)) {
+  const without = (predicate) => {
+    const copy = structuredClone(workflow);
+    for (const [from, byType] of Object.entries(copy.connections)) {
+      for (const lists of Object.values(byType)) {
+        lists.forEach((targets, output) => {
+          if (predicate(from, output)) lists[output] = [];
+        });
+      }
+    }
+    return copy;
+  };
+  if (reachableFrom(without((from) => from === mustPass), triggers).has(target)) {
     violations.push(`${target} alcançável sem passar por ${mustPass}`);
   }
-  // Toda aresta que chega no alvo precisa sair do ramo false (1) do IF guardIf.
-  for (const e of all.filter((x) => x.to === target)) {
-    if (e.from !== guardIf || e.output !== 1) {
-      violations.push(`${e.from}[${e.output}] -> ${target} fora do ramo false de ${guardIf}`);
-    }
+  if (reachableFrom(without((from, output) => from === guardIf && output === 1), triggers).has(target)) {
+    violations.push(`${target} alcançável sem passar pelo ramo false de ${guardIf}`);
   }
   return violations;
 }

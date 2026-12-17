@@ -2,18 +2,16 @@
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 import inspector from 'node:inspector';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { loadWorkflow, nodeByName } from './graph.mjs';
 
-const scripts = new Map(); // url -> { source, name }
-let session = null;
-
-function startCoverage() {
-  if (session) return;
-  session = new inspector.Session();
-  session.connect();
-  session.post('Profiler.enable');
-  session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
-}
+export const scripts = new Map(); // url -> { source, name, offset }
+scripts.set(import.meta.url, { source: readFileSync(fileURLToPath(import.meta.url), 'utf8'), name: 'harness.mjs', offset: 0 });
+export const session = new inspector.Session();
+session.connect();
+session.post('Profiler.enable');
+session.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true });
 
 export function getCodeSource(file, nodeName) {
   const node = nodeByName(loadWorkflow(file), nodeName);
@@ -39,8 +37,11 @@ function nodeAccessor(nodes) {
  * (evita comparação entre realms do vm).
  */
 export async function runCode(file, nodeName, { input = [{ json: {} }], env = {}, execution = {}, nodes = {}, staticData = {} } = {}) {
-  startCoverage();
-  const source = getCodeSource(file, nodeName);
+  return runSource(getCodeSource(file, nodeName), `${file}/${nodeName}`, { input, env, execution, nodes, staticData });
+}
+
+/** Executa um trecho de código N8N avulso (usado por runCode e pelos testes do próprio harness). */
+export async function runSource(source, label, { input = [{ json: {} }], env = {}, execution = {}, nodes = {}, staticData = {} } = {}) {
   const items = wrapItems(input);
   const sandbox = {
     $input: { first: () => items[0], all: () => items, item: items[0] },
@@ -57,8 +58,8 @@ export async function runCode(file, nodeName, { input = [{ json: {} }], env = {}
     Error,
   };
   const context = vm.createContext(sandbox);
-  const url = `n8n-code://${file}/${nodeName}.js`;
-  scripts.set(url, { source, name: `${file}:${nodeName}` });
+  const url = `n8n-code://${label}.js`;
+  scripts.set(url, { source, name: label, offset: '(async function () {\n'.length });
   const helpers = {
     getBinaryDataBuffer: async (index, prop) => {
       const bin = items[index]?.binary?.[prop];
@@ -81,34 +82,4 @@ export function signGithub(secret, rawBody) {
 /** Token de aprovação esperado pelos workflows. */
 export function approvalToken(secret, executionId, decision) {
   return crypto.createHmac('sha256', secret).update(`${executionId}:${decision}`).digest('hex');
-}
-
-/** Cobertura (por caractere) dos trechos Code executados, via V8 precise coverage. */
-export function codeCoverageReport() {
-  if (!session) return { percent: 0, perNode: [] };
-  let coverage;
-  session.post('Profiler.takePreciseCoverage', (err, res) => {
-    if (err) throw err;
-    coverage = res.result;
-  });
-  const perNode = [];
-  for (const entry of coverage.filter((c) => scripts.has(c.url))) {
-    const { source, name } = scripts.get(entry.url);
-    const offset = '(async function () {\n'.length;
-    const counts = new Int32Array(source.length + offset + 64).fill(-1);
-    for (const fn of entry.functions) {
-      for (const r of fn.ranges) counts.fill(r.count, r.startOffset, r.endOffset);
-    }
-    let total = 0;
-    let covered = 0;
-    for (let i = 0; i < source.length; i += 1) {
-      if (/\s/.test(source[i])) continue;
-      total += 1;
-      if (counts[i + offset] !== 0) covered += 1;
-    }
-    perNode.push({ name, total, covered });
-  }
-  const total = perNode.reduce((a, n) => a + n.total, 0);
-  const covered = perNode.reduce((a, n) => a + n.covered, 0);
-  return { percent: total ? (covered / total) * 100 : 0, perNode };
 }

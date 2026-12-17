@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { WORKFLOW_FILES, loadWorkflow, publishGuardViolations } from './graph.mjs';
+import { WORKFLOW_FILES, loadWorkflow, publishGuardViolations, edges } from './graph.mjs';
 
 const GUARD = { target: 'Publish to LinkedIn', mustPass: 'Verify approval token', guardIf: 'Dry run?' };
 
@@ -26,3 +26,15 @@ for (const file of WORKFLOW_FILES) {
     });
   });
 }
+
+describe('token de aprovação', () => {
+  it('só segue para a decisão quando Valid decision? é verdadeiro', () => {
+    for (const file of WORKFLOW_FILES) {
+      const wf = loadWorkflow(file);
+      const out = edges(wf).filter((e) => e.from === 'Verify approval token');
+      assert.deepEqual(out.map((e) => e.to), ['Valid decision?']);
+      const invalid = edges(wf).filter((e) => e.from === 'Valid decision?' && e.output === 1).map((e) => e.to);
+      assert.deepEqual(invalid, ['Invalid or expired token']);
+    }
+  });
+});
