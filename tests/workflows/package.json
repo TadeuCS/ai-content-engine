@@ -1,0 +1,9 @@
+{
+  "name": "ai-content-engine-workflow-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/workflows/",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include='tests/workflows/harness.mjs' tests/workflows/"
+  }
+}
