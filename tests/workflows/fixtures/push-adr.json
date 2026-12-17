@@ -1,0 +1,9 @@
+{
+  "ref": "refs/heads/main",
+  "repository": { "full_name": "example-org/sample-service", "default_branch": "main", "html_url": "https://github.com/example-org/sample-service" },
+  "head_commit": { "url": "https://github.com/example-org/sample-service/commit/def456" },
+  "compare": "https://github.com/example-org/sample-service/compare/bbb...ccc",
+  "commits": [
+    { "id": "def456", "message": "docs: record queue mode decision", "added": ["docs/adr/0001-queue-mode.md"], "modified": [], "removed": [] }
+  ]
+}

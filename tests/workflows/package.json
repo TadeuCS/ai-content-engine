@@ -1,0 +1,9 @@
+{
+  "name": "ai-content-engine-workflow-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/workflows/*.test.mjs\"",
+    "test:coverage": "node --test \"tests/workflows/*.test.mjs\""
+  }
+}
