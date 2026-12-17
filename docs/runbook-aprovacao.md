@@ -25,6 +25,6 @@ para a internet sem autenticação.
 ## Cuidados
 
 - Use um canal privado: os links ficam no histórico.
-- Cada token vale para uma execução e uma decisão; reaproveitar em outra falha.
+- Cada token vale para uma execução, uma decisão, uma revisão e o corpo exato daquele rascunho. Depois de "Revisar", os links antigos deixam de funcionar: use só os da mensagem mais recente (link velho falha, sem publicar).
 - Em dry-run, "Aprovar" não publica: confira o log da execução.
 - Suspeita de vazamento: troque `APPROVAL_HMAC_SECRET` e reinicie `n8n` e `n8n-worker`.

@@ -23,6 +23,8 @@ curl -s http://127.0.0.1:8099/__calls | jq '.calls[] | {at, method, path}'
 curl -s -X DELETE http://127.0.0.1:8099/__calls
 ```
 
+O `POST /discord/webhook` aceita `allowed_mentions` ausente, mas responde 400 se vier diferente de `{ "parse": [] }` (os workflows sempre enviam sem menções).
+
 Guarda as últimas 1000 chamadas (FIFO) com `at`, `method`, `path`, `headersRedacted` e `body`. `Authorization` e demais cabeçalhos sensíveis aparecem como `[REDACTED]`, assim como `token=`, `api_key=` etc. na query e dentro de textos do corpo (por exemplo, links de aprovação do embed). `/healthz` e `/__calls` não são gravados.
 
 ## Testes

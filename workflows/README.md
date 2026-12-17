@@ -38,13 +38,13 @@ Os scripts `scripts/import-workflows.sh` e `scripts/export-workflows.sh` (sub-fa
 
 ## Variáveis de ambiente (C1)
 
-Os workflows leem tudo de `$env` (sem `credentials`; ver ADR 0002): `GITHUB_WEBHOOK_SECRET`, `APPROVAL_HMAC_SECRET`, `LLM_BASE_URL`, `LLM_TASK_TYPE`, `RENDERER_URL`, `DISCORD_WEBHOOK_URL`, `LINKEDIN_API_BASE_URL`, `LINKEDIN_AUTHOR_URN`, `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_DRY_RUN`, `GITHUB_API_BASE_URL`, `GITHUB_TOKEN`, `GITHUB_DIGEST_REPOS`, `LANGSMITH_API_BASE_URL`, `LANGSMITH_API_KEY`, `PUBLIC_BASE_URL`. Os defaults apontam para os stubs (`http://stubs:8099/...`) e ficam no `.env.example`. Os nós Code usam `require('crypto')`, o que exige `NODE_FUNCTION_ALLOW_BUILTIN=crypto` e `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` no n8n e no worker.
+Os workflows leem tudo de `$env` (sem `credentials`; ver ADR 0002): `GITHUB_WEBHOOK_SECRET`, `APPROVAL_HMAC_SECRET`, `LLM_BASE_URL`, `LLM_TASK_TYPE`, `RENDERER_URL`, `DISCORD_WEBHOOK_URL`, `LINKEDIN_API_BASE_URL`, `LINKEDIN_AUTHOR_URN`, `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_DRY_RUN`, `GITHUB_API_BASE_URL`, `GITHUB_TOKEN`, `GITHUB_DIGEST_REPOS`, `LANGSMITH_API_BASE_URL`, `LANGSMITH_API_KEY`, `PUBLIC_BASE_URL`. Os defaults apontam para os stubs (`http://stubs:8099/...`) e ficam no `.env.example`. Os nós Code usam `require('crypto')`, o que exige `NODE_FUNCTION_ALLOW_BUILTIN=crypto` e `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` no worker (o main não recebe variáveis dos workflows; ver ADR 0002).
 
 ## Por que nunca publica por padrão
 
 - `dryRun` do rascunho é `$env.LINKEDIN_DRY_RUN !== 'false'`: só o texto exato `false` liga a publicação.
 - O nó `Dry run?` só envia ao ramo de publicação quando `draft.dryRun === false`; qualquer outro valor cai no `Log dry run`, que não faz chamada de rede.
-- Todo caminho até `Publish to LinkedIn` passa por `Verify approval token` (HMAC-SHA256 de `executionId:decisão`, comparação em tempo constante, expiração de 48 h) e pelo ramo false de `Dry run?`. `tests/workflows/security-graph.test.mjs` prova isso e falha se alguém religar o grafo (há mutações no próprio teste).
+- Todo caminho até `Publish to LinkedIn` passa por `Verify approval token` (HMAC-SHA256 de `executionId:decisão:revisão:SHA-256(corpo)`, recalculado contra o rascunho atual, comparação em tempo constante, expiração de 48 h) e pelo ramo false de `Dry run?`. `tests/workflows/security-graph.test.mjs` prova isso e falha se alguém religar o grafo (há mutações no próprio teste).
 - Nenhum host real de LinkedIn ou webhook real de Discord aparece nos JSON; as URLs vêm de `$env`.
 
 ## Limites conhecidos

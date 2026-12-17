@@ -19,6 +19,10 @@ Rodar `kroki` + `kroki-mermaid` no compose, no profile `render`, atrás do servi
 1. **kroki.io público**: zero manutenção, vaza conteúdo. Descartada.
 2. **mermaid-cli no host**: dependência de Chromium no host. Descartada.
 
+## Isolamento de rede
+
+`kroki` e `kroki-mermaid` ficam só na rede `render-isolated` (`internal: true`, sem rota para fora); o `renderer` participa dessa rede e da `internal`. O Chromium do kroki-mermaid não consegue sair para a internet. `no-new-privileges` e `cap_drop: [ALL]` foram aplicados só em `renderer` e `stubs` (verificados em `docker run` pontual com healthz ok); em kroki-mermaid (Chromium), postgres, redis e n8n não foram aplicados porque não dá para verificar sem `compose up`.
+
 ## Consequências
 
 ### Positivas

@@ -38,7 +38,7 @@ flowchart LR
 | `scripts/` | `import-workflows.sh`, `export-workflows.sh`, `smoke.sh`, `test-infra.sh` |
 | `tests/` | `workflows/` (lógica dos nós em `vm`) e `infra/` (compose, env, Dockerfiles) |
 
-O `sonar-project.properties` lê a cobertura `renderer/coverage/lcov.info` e `stubs/coverage/lcov.info`, gerada por `npm run test:coverage` em cada pacote.
+O `sonar-project.properties` lê a cobertura `renderer/coverage/lcov.info` e `stubs/coverage/lcov.info`, gerada por `npm run test:coverage` em cada pacote. Em `tests/workflows`, a cobertura de `harness.mjs` e dos trechos `jsCode` dos nós Code é medida por V8 precise coverage (`coverage.mjs`, relatório "cobertura total (harness + nós Code)", mínimo 90%); o relatório nativo do `node --test` só mostra `graph.mjs` porque o harness já ocupa a sessão do inspector.
 
 ## Como rodar os testes (somente via Docker one-shot)
 
@@ -81,6 +81,10 @@ porta no host.
 Todas estão em [`.env.example`](.env.example) (contrato C1). Obrigatórias, sem default:
 `N8N_ENCRYPTION_KEY`, `POSTGRES_PASSWORD`, `GITHUB_WEBHOOK_SECRET`, `APPROVAL_HMAC_SECRET`.
 `LANGSMITH_API_KEY` vazio faz o digest semanal pular o LangSmith.
+
+O ambiente do `n8n` (main) e o do `n8n-worker` são distintos (ADR 0002): só o worker, onde os nós Code rodam em queue mode, recebe as variáveis dos workflows (inclusive `GITHUB_WEBHOOK_SECRET` e `APPROVAL_HMAC_SECRET`).
+
+`.gitleaks.toml` libera apenas dois valores sintéticos exatos dos testes de redação (por regex, não por arquivo); outro segredo falso nesses mesmos arquivos é detectado.
 
 ## Ligar a publicação real (passos manuais, fora do repositório)
 
