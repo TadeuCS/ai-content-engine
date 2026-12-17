@@ -23,7 +23,7 @@ FAKE
 cat >"$TMP/bin/curl" <<'FAKE'
 #!/usr/bin/env bash
 echo "curl $*" >>"$FAKE_LOG"
-printf '%s' "${FAKE_HTTP_CODE:-204}"
+case "$*" in *healthz*) printf 200 ;; *) printf '%s' "${FAKE_HTTP_CODE:-204}" ;; esac
 FAKE
 chmod +x "$TMP/bin/"*
 export FAKE_LOG="$TMP/log" PATH="$TMP/bin:$PATH"
