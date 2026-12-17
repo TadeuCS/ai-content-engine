@@ -1,0 +1,13 @@
+{
+  "name": "ai-content-engine",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "redhat.vscode-yaml"]
+    }
+  },
+  "remoteEnv": { "LINKEDIN_DRY_RUN": "true" }
+}

@@ -1,0 +1,171 @@
+# ai-content-engine: N8N em queue mode (main + worker), Redis, Postgres, Kroki, renderer e stubs.
+# Padrão seguro: LINKEDIN_DRY_RUN=true e todas as integrações apontam para os stubs internos.
+# Uso: cp .env.example .env && docker compose --profile render up -d   (fora deste repositório de testes)
+
+x-n8n-env: &n8n-env
+  DB_TYPE: postgresdb
+  DB_POSTGRESDB_HOST: postgres
+  DB_POSTGRESDB_PORT: "5432"
+  DB_POSTGRESDB_DATABASE: n8n
+  DB_POSTGRESDB_USER: n8n
+  DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+  EXECUTIONS_MODE: queue
+  QUEUE_BULL_REDIS_HOST: redis
+  QUEUE_BULL_REDIS_PORT: "6379"
+  OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS: "true"
+  N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?defina N8N_ENCRYPTION_KEY no .env}
+  GENERIC_TIMEZONE: America/Sao_Paulo
+  TZ: America/Sao_Paulo
+  N8N_DIAGNOSTICS_ENABLED: "false"
+  N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
+  WEBHOOK_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:5678}
+  # ADR 0002: workflows leem configuração por $env e usam crypto nos nós Code.
+  N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+  NODE_FUNCTION_ALLOW_BUILTIN: crypto
+  # Contrato C1 (lido pelos workflows via $env).
+  GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?defina GITHUB_WEBHOOK_SECRET no .env}
+  APPROVAL_HMAC_SECRET: ${APPROVAL_HMAC_SECRET:?defina APPROVAL_HMAC_SECRET no .env}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://stubs:8099/llm}
+  LLM_TASK_TYPE: ${LLM_TASK_TYPE:-summarization}
+  RENDERER_URL: ${RENDERER_URL:-http://renderer:8088}
+  DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-http://stubs:8099/discord/webhook}
+  LINKEDIN_API_BASE_URL: ${LINKEDIN_API_BASE_URL:-http://stubs:8099/linkedin}
+  LINKEDIN_AUTHOR_URN: ${LINKEDIN_AUTHOR_URN:-urn:li:person:change-me-dev-only}
+  LINKEDIN_ACCESS_TOKEN: ${LINKEDIN_ACCESS_TOKEN:-change-me-dev-only}
+  LINKEDIN_DRY_RUN: ${LINKEDIN_DRY_RUN:-true}
+  GITHUB_API_BASE_URL: ${GITHUB_API_BASE_URL:-http://stubs:8099/github}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-change-me-dev-only}
+  GITHUB_DIGEST_REPOS: ${GITHUB_DIGEST_REPOS:-TadeuCS/ai-content-engine}
+  LANGSMITH_API_BASE_URL: ${LANGSMITH_API_BASE_URL:-http://stubs:8099/langsmith}
+  LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:5678}
+
+x-n8n-common: &n8n-common
+  image: n8nio/n8n:1.100.1
+  restart: unless-stopped
+  networks: [internal]
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  volumes:
+    - n8n_data:/home/node/.n8n
+    - ./workflows:/workflows:ro
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    networks: [internal]
+    environment:
+      POSTGRES_USER: n8n
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: n8n
+    volumes:
+      - n8n_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U n8n -d n8n"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    networks: [internal]
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - n8n_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  n8n:
+    <<: *n8n-common
+    mem_limit: 768m
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    environment: *n8n-env
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  n8n-worker:
+    <<: *n8n-common
+    mem_limit: 512m
+    command: ["worker"]
+    environment: *n8n-env
+    depends_on:
+      n8n:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  kroki-mermaid:
+    image: yuzutech/kroki-mermaid:0.27.0
+    profiles: [render]
+    restart: unless-stopped
+    mem_limit: 512m
+    networks: [internal]
+
+  kroki:
+    image: yuzutech/kroki:0.27.0
+    profiles: [render]
+    restart: unless-stopped
+    mem_limit: 384m
+    networks: [internal]
+    environment:
+      KROKI_MERMAID_HOST: kroki-mermaid
+    depends_on:
+      - kroki-mermaid
+
+  renderer:
+    build:
+      context: ./renderer
+    image: ai-content-engine/renderer:0.1.0
+    restart: unless-stopped
+    mem_limit: 128m
+    networks: [internal]
+    environment:
+      PORT: "8088"
+      HOST: 0.0.0.0
+      KROKI_URL: http://kroki:8000
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8088/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  stubs:
+    build:
+      context: ./stubs
+    image: ai-content-engine/stubs:0.1.0
+    restart: unless-stopped
+    mem_limit: 96m
+    networks: [internal]
+    environment:
+      PORT: "8099"
+      HOST: 0.0.0.0
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8099/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  internal: {}
+
+volumes:
+  n8n_data:
+  n8n_postgres:
+  n8n_redis:
