@@ -1,9 +1,6 @@
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createServer, type ServerOptions } from '../src/server.ts';
 
 const require = createRequire(import.meta.url);
 const Ajv2020 = require('ajv/dist/2020').default;
@@ -21,20 +18,6 @@ export function validateContract(def: string, value: unknown): { valid: boolean;
   const validate = ajv.getSchema(`${schema.$id}#/$defs/${def}`);
   const valid = validate(value) as boolean;
   return { valid, errors: ajv.errorsText(validate.errors) };
-}
-
-export const KROKI_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>';
-
-export type FakeFetch = typeof fetch;
-
-export async function startServer(options: ServerOptions): Promise<{ url: string; close: () => Promise<void> }> {
-  const server: Server = createServer(options);
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${port}`,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
 }
 
 export const sampleDigest = {

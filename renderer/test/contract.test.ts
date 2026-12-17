@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { KROKI_SVG, sampleDigest, startServer, validateContract } from './helpers.ts';
+import { sampleDigest, validateContract } from './helpers.ts';
+import { KROKI_SVG, startServer } from './server-helpers.ts';
 
 const fakeKroki: typeof fetch = async () =>
   new Response(KROKI_SVG, { status: 200, headers: { 'content-type': 'image/svg+xml' } });
