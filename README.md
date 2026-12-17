@@ -1,5 +1,7 @@
 # ai-content-engine
 
+![CI](https://github.com/TadeuCS/ai-content-engine/actions/workflows/ci-cd.yml/badge.svg?branch=main)
+
 Motor de conteúdo em N8N self-hosted que transforma eventos do GitHub e métricas semanais em rascunhos de post pt-BR com imagem, passa por aprovação humana no Discord e só então "publica" no LinkedIn, em dry-run por padrão.
 
 ![cobertura workflows](https://img.shields.io/badge/coverage%20workflows-96.8%25-brightgreen)
@@ -8,7 +10,7 @@ Motor de conteúdo em N8N self-hosted que transforma eventos do GitHub e métric
 ![testes](https://img.shields.io/badge/tests-227%20passing-brightgreen)
 ![node](https://img.shields.io/badge/node-22.22.2-339933)
 
-> Badges estáticos, atualizados manualmente a partir da última medição local em 2026-12-17 (base `3580ff9`).
+> Badges estáticos, atualizados manualmente a partir da última medição local em 2026-12-17 (antes da reescrita do histórico; o SHA original não existe mais).
 > Cobertura de linhas; testes = 106 (workflows N8N) + 50 (renderer) + 71 (stubs). Para reproduzir, rode os
 > comandos de "Testes" abaixo (`npm run test:coverage` em cada pacote). O CI publica a mesma tabela no Step Summary.
 
@@ -23,7 +25,7 @@ Projeto 5 do portfólio, por Tadeu Sousa.
 - **Solução:** workflows N8N em queue mode recebem o evento, geram o rascunho via LLM, renderizam um diagrama Mermaid ou card SVG e enviam o preview ao Discord. Nada sai sem um clique de aprovação.
 - **Diferencial técnico:** aprovação por link assinado (HMAC) preso à execução, à decisão, à revisão e ao corpo do rascunho; o caminho até o LinkedIn é protegido por teste de grafo com mutações.
 - **O que foi medido:** 227 testes e cobertura de 96,8% / 99,05% / 98,06% (workflows, renderer, stubs), medidos localmente em 2026-12-17.
-- **Honestidade:** nada foi implantado nem publicado; o CI do GitHub ainda não rodou (veja "Estado e limitações").
+- **Honestidade:** nada foi implantado nem publicado; o CI do GitHub está verde na `main`, mas não há deploy nem publicação reais (veja "Estado e limitações").
 
 ## Destaques de engenharia
 
@@ -102,7 +104,7 @@ porta no host. Aprovação pelo celular: [`docs/runbook-aprovacao.md`](docs/runb
 
 ## Qualidade e evidências
 
-- Medição local em 2026-12-17 (base `3580ff9`): 106 testes nos workflows N8N, 50 no renderer e 71 nos stubs (227 no total); cobertura de linhas de 96,8% (workflows), 99,05% (renderer) e 98,06% (stubs). Reproduza com os comandos de "Testes".
+- Medição local em 2026-12-17 (antes da reescrita do histórico; o SHA original não existe mais): 106 testes nos workflows N8N, 50 no renderer e 71 nos stubs (227 no total); cobertura de linhas de 96,8% (workflows), 99,05% (renderer) e 98,06% (stubs). Reproduza com os comandos de "Testes".
 - Os badges são estáticos e foram atualizados manualmente; o CI publica a mesma tabela no Step Summary (`scripts/ci-summary.mjs`).
 - Em `tests/workflows`, a cobertura de `harness.mjs` e dos trechos `jsCode` dos nós Code é medida por V8 precise coverage (`coverage.mjs`, relatório "cobertura total (harness + nós Code)", mínimo 90%); o relatório nativo do `node --test` só mostra `graph.mjs` porque o harness já ocupa a sessão do inspector.
 - O `sonar-project.properties` lê a cobertura `renderer/coverage/lcov.info` e `stubs/coverage/lcov.info`, gerada por `npm run test:coverage` em cada pacote.
@@ -112,7 +114,7 @@ porta no host. Aprovação pelo celular: [`docs/runbook-aprovacao.md`](docs/runb
 ## Estado e limitações
 
 - Nada foi implantado nem publicado de fato: todas as integrações (LinkedIn, Discord, LLM, GitHub, LangSmith) rodam contra stubs internos.
-- O workflow de CI do GitHub ainda não foi executado; os números acima vêm de execução local.
+- CI executado no GitHub Actions: `ci-cd` verde na `main` em 2026-12-17, commit `2dc8d70`, com os jobs Testes de infraestrutura, SAST e segredos, Lint, tipos e testes (renderer), Lint, tipos e testes (stubs) e Testes dos workflows N8N. Os números dos badges seguem sendo a medição local.
 - Imagem e carrossel na publicação real são backlog; o post sai somente com texto e link.
 - Imagens `redis`, `kroki` e `kroki-mermaid` não tiveram a tag confirmada com `docker manifest inspect` (limite de pulls do Docker Hub, 429). Confirme antes do primeiro `up`.
 - Os exports dos workflows ficam inativos; ative-os na UI após importar.
