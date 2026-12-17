@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-content-engine.local/contracts/renderer-api.schema.json",
+  "title": "Renderer HTTP API (C3)",
+  "description": "Porta 8088. Endpoints: POST /extract, POST /render (image/svg+xml ou image/png), POST /cards/metrics (image/svg+xml 1200x627), GET /healthz. Erros: { error, code }.",
+  "$defs": {
+    "ErrorResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error", "code"],
+      "properties": {
+        "error": { "type": "string" },
+        "code": {
+          "type": "string",
+          "enum": ["INVALID_REQUEST", "TOO_LARGE", "UNSUPPORTED_FORMAT", "RENDER_BACKEND_FAILED"]
+        }
+      }
+    },
+    "ExtractRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["markdown"],
+      "properties": {
+        "markdown": { "type": "string", "maxLength": 204800 }
+      }
+    },
+    "ExtractResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["blocks"],
+      "properties": {
+        "blocks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Conteúdo de cada bloco mermaid, na ordem."
+        }
+      }
+    },
+    "RenderRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "format": { "type": "string", "enum": ["svg", "png"], "default": "svg" },
+        "theme": { "type": "string", "enum": ["dark", "default"], "default": "dark" }
+      }
+    },
+    "MetricsDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weekStart", "weekEnd", "github", "langsmith"],
+      "properties": {
+        "weekStart": { "type": "string", "format": "date" },
+        "weekEnd": { "type": "string", "format": "date" },
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["commits", "pullRequestsMerged", "releases", "topRepositories"],
+          "properties": {
+            "commits": { "type": "integer", "minimum": 0 },
+            "pullRequestsMerged": { "type": "integer", "minimum": 0 },
+            "releases": { "type": "integer", "minimum": 0 },
+            "topRepositories": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "commits"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "commits": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "langsmith": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["runs", "errorRate", "p95LatencyMs", "totalCostUsd"],
+              "properties": {
+                "runs": { "type": "integer", "minimum": 0 },
+                "errorRate": { "type": "number", "minimum": 0, "maximum": 1 },
+                "p95LatencyMs": { "type": "number", "minimum": 0 },
+                "totalCostUsd": { "type": "number", "minimum": 0 }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

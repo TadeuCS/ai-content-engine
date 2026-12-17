@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-content-engine.local/contracts/post-draft.schema.json",
+  "title": "PostDraft (C2)",
+  "description": "Saída do nó Build draft, entrada do preview no Discord e da publicação no LinkedIn.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "deliveryId", "repository", "title", "body", "hashtags", "link", "imageUrl", "revision", "dryRun"],
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": ["push", "pull_request", "release", "adr", "weekly"]
+    },
+    "deliveryId": {
+      "type": ["string", "null"]
+    },
+    "repository": {
+      "type": ["string", "null"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "body": {
+      "type": "string",
+      "minLength": 300,
+      "maxLength": 3000,
+      "description": "Alvo de 1300 a 1800 caracteres."
+    },
+    "hashtags": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "pattern": "^#[A-Za-z0-9]+$"
+      }
+    },
+    "link": {
+      "type": ["string", "null"],
+      "pattern": "^https://"
+    },
+    "imageUrl": {
+      "type": ["string", "null"]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "dryRun": {
+      "type": "boolean"
+    }
+  }
+}
