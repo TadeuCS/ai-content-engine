@@ -2,7 +2,7 @@
 // O caminho do JSON vem de COMPOSE_JSON (gerado por scripts/test-infra.sh); sem `compose up`.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const jsonPath = process.env.COMPOSE_JSON;
 const rawPath = process.env.COMPOSE_FILE ?? 'docker-compose.yml';
@@ -64,10 +64,8 @@ describe('n8n em queue mode', () => {
     'QUEUE_BULL_REDIS_HOST',
     'N8N_ENCRYPTION_KEY',
     'GENERIC_TIMEZONE',
-    'N8N_BLOCK_ENV_ACCESS_IN_NODE',
-    'NODE_FUNCTION_ALLOW_BUILTIN',
     'N8N_DIAGNOSTICS_ENABLED',
-    'LINKEDIN_DRY_RUN',
+    'WEBHOOK_URL',
   ];
 
   test('main e worker compartilham as mesmas variáveis críticas', () => {
@@ -88,14 +86,17 @@ describe('n8n em queue mode', () => {
     assert.deepEqual(services['n8n-worker'].command, ['worker']);
   });
 
-  test('libera crypto e env nos nós Code (ADR 0002)', () => {
-    const e = envOf('n8n');
-    assert.equal(e.NODE_FUNCTION_ALLOW_BUILTIN, 'crypto');
-    assert.equal(e.N8N_BLOCK_ENV_ACCESS_IN_NODE, 'false');
+  test('libera crypto e env nos nós Code somente no worker (ADR 0002)', () => {
+    const w = envOf('n8n-worker');
+    assert.equal(w.NODE_FUNCTION_ALLOW_BUILTIN, 'crypto');
+    assert.equal(w.N8N_BLOCK_ENV_ACCESS_IN_NODE, 'false');
+    const m = envOf('n8n');
+    assert.equal(m.NODE_FUNCTION_ALLOW_BUILTIN, undefined);
+    assert.notEqual(m.N8N_BLOCK_ENV_ACCESS_IN_NODE, 'false');
   });
 
   test('LINKEDIN_DRY_RUN fica true por padrão', () => {
-    assert.equal(envOf('n8n').LINKEDIN_DRY_RUN, 'true');
+    assert.equal(envOf('n8n-worker').LINKEDIN_DRY_RUN, 'true');
     assert.match(raw, /LINKEDIN_DRY_RUN: \$\{LINKEDIN_DRY_RUN:-true\}/);
   });
 
@@ -114,9 +115,53 @@ describe('n8n em queue mode', () => {
   });
 });
 
+describe('isolamento de ambiente entre main e worker (ADR 0002)', () => {
+  const workflowText = readdirSync('workflows')
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => readFileSync(`workflows/${f}`, 'utf8'))
+    .join('\n');
+  const used = new Set([...workflowText.matchAll(/\$env\.([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]));
+  // Infra do n8n que o worker precisa e que não é lida pelos workflows.
+  const infra = new Set([
+    'DB_TYPE', 'DB_POSTGRESDB_HOST', 'DB_POSTGRESDB_PORT', 'DB_POSTGRESDB_DATABASE', 'DB_POSTGRESDB_USER', 'DB_POSTGRESDB_PASSWORD',
+    'EXECUTIONS_MODE', 'QUEUE_BULL_REDIS_HOST', 'QUEUE_BULL_REDIS_PORT', 'OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS',
+    'N8N_ENCRYPTION_KEY', 'GENERIC_TIMEZONE', 'TZ', 'N8N_DIAGNOSTICS_ENABLED', 'WEBHOOK_URL',
+    'N8N_BLOCK_ENV_ACCESS_IN_NODE', 'NODE_FUNCTION_ALLOW_BUILTIN',
+  ]);
+
+  test('os workflows leem variáveis $env (sanidade do teste)', () => {
+    assert.ok(used.size >= 10);
+    assert.ok(used.has('GITHUB_WEBHOOK_SECRET') && used.has('APPROVAL_HMAC_SECRET'));
+  });
+
+  test('o main não recebe nenhuma variável lida pelos workflows', () => {
+    for (const k of Object.keys(envOf('n8n'))) assert.ok(!used.has(k), `main recebe ${k}`);
+  });
+
+  test('o worker recebe todas as variáveis dos workflows, inclusive o segredo do webhook (nós Code rodam no worker)', () => {
+    const w = envOf('n8n-worker');
+    for (const k of used) assert.ok(w[k] !== undefined, `worker sem ${k}`);
+  });
+
+  test('nenhum serviço recebe variável que não usa', () => {
+    for (const k of Object.keys(envOf('n8n-worker'))) assert.ok(used.has(k) || infra.has(k), `worker recebe ${k} sem uso`);
+    const mainOnly = new Set([...infra].filter((k) => !/^(N8N_BLOCK_ENV|NODE_FUNCTION)/.test(k)));
+    for (const k of Object.keys(envOf('n8n'))) assert.ok(mainOnly.has(k) || k === 'N8N_SECURE_COOKIE', `main recebe ${k} sem uso`);
+  });
+
+  test('segredos de infra ficam só em main e worker, nunca em renderer, stubs, kroki ou redis', () => {
+    for (const s of ['renderer', 'stubs', 'kroki', 'kroki-mermaid', 'redis']) {
+      const e = envOf(s);
+      for (const k of ['N8N_ENCRYPTION_KEY', 'DB_POSTGRESDB_PASSWORD', 'POSTGRES_PASSWORD', 'APPROVAL_HMAC_SECRET', 'GITHUB_WEBHOOK_SECRET']) {
+        assert.equal(e[k], undefined, `${s} recebe ${k}`);
+      }
+    }
+  });
+});
+
 describe('integração com renderer e stubs', () => {
   test('os defaults do compose apontam para os stubs internos', () => {
-    const e = envOf('n8n');
+    const e = envOf('n8n-worker');
     assert.equal(e.LLM_BASE_URL, 'http://stubs:8099/llm');
     assert.equal(e.DISCORD_WEBHOOK_URL, 'http://stubs:8099/discord/webhook');
     assert.equal(e.LINKEDIN_API_BASE_URL, 'http://stubs:8099/linkedin');

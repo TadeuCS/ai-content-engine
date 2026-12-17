@@ -2,7 +2,11 @@
 # Padrão seguro: LINKEDIN_DRY_RUN=true e todas as integrações apontam para os stubs internos.
 # Uso: cp .env.example .env && docker compose --profile render up -d   (fora deste repositório de testes)
 
-x-n8n-env: &n8n-env
+# ADR 0002: o ambiente do main e o do worker são distintos.
+# Em queue mode toda execução de nó (inclusive os nós Code que leem $env) roda no WORKER; o main só
+# atende UI, webhooks e retomadas do Wait e enfileira. Por isso os segredos dos workflows e a
+# liberação de $env/crypto ficam SOMENTE no worker. O main mantém o padrão do N8N (env bloqueado nos nós).
+x-n8n-base-env: &n8n-base-env
   DB_TYPE: postgresdb
   DB_POSTGRESDB_HOST: postgres
   DB_POSTGRESDB_PORT: "5432"
@@ -17,12 +21,13 @@ x-n8n-env: &n8n-env
   GENERIC_TIMEZONE: America/Sao_Paulo
   TZ: America/Sao_Paulo
   N8N_DIAGNOSTICS_ENABLED: "false"
-  N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
+  # Worker monta o resumeUrl do Wait a partir daqui.
   WEBHOOK_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:5678}
-  # ADR 0002: workflows leem configuração por $env e usam crypto nos nós Code.
+
+# Contrato C1 (lido pelos workflows via $env): só o worker recebe.
+x-n8n-workflow-env: &n8n-workflow-env
   N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
   NODE_FUNCTION_ALLOW_BUILTIN: crypto
-  # Contrato C1 (lido pelos workflows via $env).
   GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?defina GITHUB_WEBHOOK_SECRET no .env}
   APPROVAL_HMAC_SECRET: ${APPROVAL_HMAC_SECRET:?defina APPROVAL_HMAC_SECRET no .env}
   LLM_BASE_URL: ${LLM_BASE_URL:-http://stubs:8099/llm}
@@ -38,7 +43,6 @@ x-n8n-env: &n8n-env
   GITHUB_DIGEST_REPOS: ${GITHUB_DIGEST_REPOS:-TadeuCS/ai-content-engine}
   LANGSMITH_API_BASE_URL: ${LANGSMITH_API_BASE_URL:-http://stubs:8099/langsmith}
   LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
-  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:5678}
 
 x-n8n-common: &n8n-common
   image: n8nio/n8n:1.100.1
@@ -90,7 +94,9 @@ services:
     mem_limit: 768m
     ports:
       - "127.0.0.1:${N8N_PORT:-5678}:5678"
-    environment: *n8n-env
+    environment:
+      <<: *n8n-base-env
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
       interval: 15s
@@ -102,7 +108,8 @@ services:
     <<: *n8n-common
     mem_limit: 512m
     command: ["worker"]
-    environment: *n8n-env
+    environment:
+      <<: [*n8n-base-env, *n8n-workflow-env]
     depends_on:
       n8n:
         condition: service_healthy
