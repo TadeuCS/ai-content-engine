@@ -79,7 +79,8 @@ export function signGithub(secret, rawBody) {
   return `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`;
 }
 
-/** Token de aprovação esperado pelos workflows. */
-export function approvalToken(secret, executionId, decision) {
-  return crypto.createHmac('sha256', secret).update(`${executionId}:${decision}`).digest('hex');
+/** Token de aprovação esperado pelos workflows: amarrado a execução, decisão, revisão e hash do corpo. */
+export function approvalToken(secret, executionId, decision, revision, body) {
+  const bodyHash = crypto.createHash('sha256').update(String(body)).digest('hex');
+  return crypto.createHmac('sha256', secret).update(`${executionId}:${decision}:${revision}:${bodyHash}`).digest('hex');
 }

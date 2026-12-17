@@ -4,10 +4,14 @@ const len = (v: unknown) => (typeof v === 'string' ? v.length : 0);
 /** Valida os limites do webhook do Discord. Devolve a mensagem de erro ou null. */
 export function validateDiscordPayload(payload: unknown): string | null {
   if (!isObject(payload)) return 'O corpo deve ser um objeto JSON';
-  const { content, embeds } = payload;
+  const { content, embeds, allowed_mentions: mentions } = payload;
   if (content === undefined && embeds === undefined) return 'Informe content ou embeds';
   if (content !== undefined && typeof content !== 'string') return 'content deve ser texto';
   if (len(content) > 2000) return 'content excede 2000 caracteres';
+  // Ausente é aceito (como o Discord); presente só vale sem nenhuma menção permitida.
+  if (mentions !== undefined && !(isObject(mentions) && Array.isArray(mentions.parse) && mentions.parse.length === 0 && Object.keys(mentions).length === 1)) {
+    return 'allowed_mentions deve ser { parse: [] } (sem menções)';
+  }
   if (embeds === undefined) return null;
   if (!Array.isArray(embeds)) return 'embeds deve ser uma lista';
   if (embeds.length > 10) return 'Máximo de 10 embeds';

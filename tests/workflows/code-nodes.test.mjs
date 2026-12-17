@@ -294,7 +294,7 @@ describe('Build preview', () => {
     assert.equal(links.length, 3);
     for (const url of links) {
       const decision = url.searchParams.get('decision');
-      assert.equal(url.searchParams.get('token'), approvalToken(SECRET, '42', decision));
+      assert.equal(url.searchParams.get('token'), approvalToken(SECRET, '42', decision, 0, draftOf().body));
       assert.ok(url.href.startsWith('http://n8n.local/webhook-waiting/42?'));
     }
     assert.deepEqual(links.map((u) => u.searchParams.get('decision')), ['approve', 'discard', 'revise']);
@@ -322,6 +322,15 @@ describe('Build preview', () => {
     const g = JSON.parse((await preview(GH)).json.payloadJson).embeds[0].footer.text;
     assert.match(g, /dry-run/);
   });
+  it('desativa menções e nunca coloca texto do LLM em content', async () => {
+    const draft = draftOf({ title: '@everyone Titulo do LLM' });
+    for (const file of [GH, WK]) {
+      const payload = JSON.parse((await preview(file, { draft })).json.payloadJson);
+      assert.deepEqual(payload.allowed_mentions, { parse: [] });
+      assert.equal(payload.content.includes('@everyone'), false);
+      assert.equal(payload.embeds[0].title, '@everyone Titulo do LLM');
+    }
+  });
   it('falha sem APPROVAL_HMAC_SECRET', async () => {
     await assert.rejects(() => preview(GH, { env: {} }));
   });
@@ -337,38 +346,54 @@ async function approval(query, { draft = draftOf(), execId = '42', env = { APPRO
   return json;
 }
 
+const BODY = draftOf().body;
+
 describe('Verify approval token', () => {
   it('aceita token válido para cada decisão', async () => {
     for (const decision of ['approve', 'discard', 'revise']) {
-      const r = await approval({ decision, token: approvalToken(SECRET, '42', decision), note: 'ajuste' });
+      const r = await approval({ decision, token: approvalToken(SECRET, '42', decision, 0, BODY), note: 'ajuste' });
       assert.equal(r.valid, true);
       assert.equal(r.decision, decision);
       assert.equal(r.draft.title, 'Titulo');
     }
   });
   it('rejeita token de outra decisão (replay entre ações)', async () => {
-    const r = await approval({ decision: 'approve', token: approvalToken(SECRET, '42', 'discard') });
+    const r = await approval({ decision: 'approve', token: approvalToken(SECRET, '42', 'discard', 0, BODY) });
     assert.equal(r.valid, false);
     assert.equal(r.decision, null);
   });
   it('rejeita token adulterado, vazio ou de outra execução', async () => {
-    const good = approvalToken(SECRET, '42', 'approve');
+    const good = approvalToken(SECRET, '42', 'approve', 0, BODY);
     assert.equal((await approval({ decision: 'approve', token: `${good.slice(0, -1)}z` })).valid, false);
     assert.equal((await approval({ decision: 'approve', token: '' })).valid, false);
-    assert.equal((await approval({ decision: 'approve', token: approvalToken(SECRET, '43', 'approve') })).valid, false);
+    assert.equal((await approval({ decision: 'approve', token: approvalToken(SECRET, '43', 'approve', 0, BODY) })).valid, false);
   });
   it('rejeita decisão desconhecida mesmo com token coerente', async () => {
-    assert.equal((await approval({ decision: 'publish', token: approvalToken(SECRET, '42', 'publish') })).valid, false);
+    assert.equal((await approval({ decision: 'publish', token: approvalToken(SECRET, '42', 'publish', 0, BODY) })).valid, false);
+  });
+  it('rejeita o link da revisão anterior depois de uma nova revisão (replay)', async () => {
+    const old = approvalToken(SECRET, '42', 'approve', 0, BODY);
+    const current = draftOf({ revision: 1, body: 'corpo revisado' });
+    assert.equal((await approval({ decision: 'approve', token: old }, { draft: current })).valid, false);
+    assert.equal((await approval({ decision: 'approve', token: approvalToken(SECRET, '42', 'approve', 1, 'corpo revisado') }, { draft: current })).valid, true);
+  });
+  it('rejeita token quando o corpo do rascunho atual foi alterado', async () => {
+    const token = approvalToken(SECRET, '42', 'approve', 0, BODY);
+    assert.equal((await approval({ decision: 'approve', token }, { draft: draftOf({ body: `${BODY} alterado` }) })).valid, false);
+  });
+  it('rejeita token da mesma revisão com decisão trocada', async () => {
+    const token = approvalToken(SECRET, '42', 'revise', 0, BODY);
+    assert.equal((await approval({ decision: 'approve', token })).valid, false);
   });
   it('trata expiração (sem query) como inválido', async () => {
     assert.equal((await approval(undefined)).valid, false);
   });
   it('rejeita tudo sem segredo configurado', async () => {
-    const r = await approval({ decision: 'approve', token: approvalToken('', '42', 'approve') }, { env: {} });
+    const r = await approval({ decision: 'approve', token: approvalToken('', '42', 'approve', 0, BODY) }, { env: {} });
     assert.equal(r.valid, false);
   });
   it('limita o tamanho da nota', async () => {
-    const r = await approval({ decision: 'revise', token: approvalToken(SECRET, '42', 'revise'), note: 'n'.repeat(900) });
+    const r = await approval({ decision: 'revise', token: approvalToken(SECRET, '42', 'revise', 0, BODY), note: 'n'.repeat(900) });
     assert.equal(r.note.length, 500);
   });
 });
@@ -403,6 +428,19 @@ describe('Log dry run e confirmação', () => {
       nodes: { 'Verify approval token': [{ json: { draft: draftOf() } }] },
     });
     assert.match(JSON.parse(json.payloadJson).content, /dry-run/i);
+  });
+  it('mantém o título do LLM fora de content e desativa menções na confirmação', async () => {
+    const draft = draftOf({ title: '@everyone @here Titulo' });
+    for (const file of [GH, WK]) {
+      const [{ json }] = await runCode(file, 'Build confirmation', {
+        input: [{ json: { published: false, dryRun: true } }],
+        nodes: { 'Verify approval token': [{ json: { draft } }] },
+      });
+      const payload = JSON.parse(json.payloadJson);
+      assert.deepEqual(payload.allowed_mentions, { parse: [] });
+      assert.doesNotMatch(payload.content, /@everyone|@here|Titulo/);
+      assert.equal(payload.embeds[0].title, '@everyone @here Titulo');
+    }
   });
   it('confirma publicação com o id devolvido pelo LinkedIn', async () => {
     const [{ json }] = await runCode(GH, 'Build confirmation', {

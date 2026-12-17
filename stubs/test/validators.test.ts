@@ -42,6 +42,15 @@ describe('validateDiscordPayload', () => {
   it('aceita embed no limite de 6000 no total', () => {
     assert.equal(validateDiscordPayload({ embeds: [{ title: 't'.repeat(256), description: 'd'.repeat(3744) }, { title: '', description: 'd'.repeat(2000) }] }), null);
   });
+  it('aceita allowed_mentions sem nenhuma menção permitida', () => {
+    assert.equal(validateDiscordPayload({ content: 'oi', allowed_mentions: { parse: [] } }), null);
+  });
+  it('rejeita allowed_mentions que permite menções (@everyone/@here)', () => {
+    assert.match(validateDiscordPayload({ content: 'oi', allowed_mentions: { parse: ['everyone'] } }) ?? '', /allowed_mentions/);
+    assert.match(validateDiscordPayload({ content: 'oi', allowed_mentions: {} }) ?? '', /allowed_mentions/);
+    assert.match(validateDiscordPayload({ content: 'oi', allowed_mentions: 'x' }) ?? '', /allowed_mentions/);
+    assert.match(validateDiscordPayload({ content: 'oi', allowed_mentions: { parse: [], users: ['1'] } }) ?? '', /allowed_mentions/);
+  });
   it('aceita embed sem title nem description', () => {
     assert.equal(validateDiscordPayload({ embeds: [{ image: { url: 'http://x/i.png' } }] }), null);
   });

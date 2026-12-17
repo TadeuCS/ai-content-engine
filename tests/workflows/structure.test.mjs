@@ -97,3 +97,20 @@ describe('nós exigidos pela spec (C5)', () => {
     assert.match(JSON.stringify(schedule.parameters), /0 9 \* \* 1/);
   });
 });
+
+describe('payloads do Discord', () => {
+  for (const file of WORKFLOW_FILES) {
+    const wf = loadWorkflow(file);
+    const discordNodes = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes('DISCORD_WEBHOOK_URL'));
+    it(`${file}: todo envio ao Discord usa o payloadJson dos nós construtores`, () => {
+      assert.ok(discordNodes.length >= 3);
+      for (const n of discordNodes) assert.match(JSON.stringify(n.parameters), /\$json\.payloadJson/);
+    });
+    it(`${file}: os construtores desativam menções`, () => {
+      for (const name of ['Build preview', 'Build confirmation']) {
+        const code = nodeByName(wf, name).parameters.jsCode;
+        assert.match(code, /allowed_mentions:\s*\{\s*parse:\s*\[\]\s*\}/, `${name} sem allowed_mentions`);
+      }
+    });
+  }
+});
