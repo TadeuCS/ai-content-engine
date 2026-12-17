@@ -25,9 +25,24 @@ jobs:
         with:
           persist-credentials: false
       - name: test:coverage
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          docker run --rm -m 1500m -v "$PWD:/w:ro" -w /w/tests/workflows "$NODE_IMAGE" \
+            npm run test:coverage 2>&1 | tee "$RUNNER_TEMP/reports/workflows.log"
+      - name: Resumo (testes e cobertura)
+        if: always()
         run: >
-          docker run --rm -m 1500m -v "$PWD:/w:ro" -w /w/tests/workflows "$NODE_IMAGE"
-          npm run test:coverage
+          docker run --rm -m 256m -v "$PWD:/w:ro" -v "$RUNNER_TEMP/reports:/r:ro" -w /w "$NODE_IMAGE"
+          node scripts/ci-summary.mjs workflows-n8n /r/workflows.log
+          --note "Cobertura V8 por caractere do harness e dos nós Code (coverage.mjs)."
+          >> "$GITHUB_STEP_SUMMARY"
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-workflows
+          path: ${{ runner.temp }}/reports/workflows.log
 
   node-packages:
     name: Lint, tipos e testes (${{ matrix.pkg }})
@@ -42,12 +57,30 @@ jobs:
         with:
           persist-credentials: false
       - name: npm ci, lint, typecheck e cobertura
+        shell: bash
+        env:
+          PKG: ${{ matrix.pkg }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          docker run --rm -m 1500m -e HOME=/tmp -e npm_config_cache=/tmp/npm \
+            -v "$PWD:/w" -w "/w/$PKG" "$NODE_IMAGE" \
+            sh -c "npm ci && npm run lint && npm run typecheck && npm run test:coverage" \
+            2>&1 | tee "$RUNNER_TEMP/reports/$PKG.log"
+      - name: Resumo (testes e cobertura)
+        if: always()
         env:
           PKG: ${{ matrix.pkg }}
         run: >
-          docker run --rm -m 1500m -e HOME=/tmp -e npm_config_cache=/tmp/npm
-          -v "$PWD:/w" -w "/w/$PKG" "$NODE_IMAGE"
-          sh -c "npm ci && npm run lint && npm run typecheck && npm run test:coverage"
+          docker run --rm -m 256m -v "$PWD:/w:ro" -v "$RUNNER_TEMP/reports:/r:ro" -w /w "$NODE_IMAGE"
+          node scripts/ci-summary.mjs "$PKG" "/r/$PKG.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.pkg }}
+          path: |
+            ${{ runner.temp }}/reports/${{ matrix.pkg }}.log
+            ${{ matrix.pkg }}/coverage/lcov.info
 
   infra:
     name: Testes de infraestrutura

@@ -1,5 +1,15 @@
 # ai-content-engine
 
+![cobertura workflows](https://img.shields.io/badge/coverage%20workflows-96.8%25-brightgreen)
+![cobertura renderer](https://img.shields.io/badge/coverage%20renderer-99.05%25-brightgreen)
+![cobertura stubs](https://img.shields.io/badge/coverage%20stubs-98.06%25-brightgreen)
+![testes](https://img.shields.io/badge/tests-227%20passing-brightgreen)
+![node](https://img.shields.io/badge/node-22.22.2-339933)
+
+> Badges estáticos, atualizados manualmente a partir da última medição local em 2026-12-17 (base `3580ff9`).
+> Cobertura de linhas; testes = 106 (workflows N8N) + 50 (renderer) + 71 (stubs). Para reproduzir, rode os
+> comandos de "Testes" abaixo (`npm run test:coverage` em cada pacote). O CI publica a mesma tabela no Step Summary.
+
 Projeto 5 do portfólio. Motor de conteúdo em N8N self-hosted (queue mode) que transforma eventos
 do GitHub e métricas semanais em rascunhos de post pt-BR com imagem (diagrama Mermaid via Kroki
 ou card SVG), envia o preview ao Discord para aprovação humana e só então "publica" no LinkedIn.
@@ -39,6 +49,8 @@ flowchart LR
 | `tests/` | `workflows/` (lógica dos nós em `vm`) e `infra/` (compose, env, Dockerfiles) |
 
 O `sonar-project.properties` lê a cobertura `renderer/coverage/lcov.info` e `stubs/coverage/lcov.info`, gerada por `npm run test:coverage` em cada pacote. Em `tests/workflows`, a cobertura de `harness.mjs` e dos trechos `jsCode` dos nós Code é medida por V8 precise coverage (`coverage.mjs`, relatório "cobertura total (harness + nós Code)", mínimo 90%); o relatório nativo do `node --test` só mostra `graph.mjs` porque o harness já ocupa a sessão do inspector.
+
+O workflow `.github/workflows/ci-cd.yml` roda lint, typecheck, testes e cobertura (mínimo 90%) por pacote, publica a tabela no Step Summary (`scripts/ci-summary.mjs`) e anexa os relatórios como artifact.
 
 ## Como rodar os testes (somente via Docker one-shot)
 
