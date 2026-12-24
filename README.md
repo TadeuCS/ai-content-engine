@@ -1,7 +1,5 @@
 # ai-content-engine
 
-![CI](https://github.com/TadeuCS/ai-content-engine/actions/workflows/ci-cd.yml/badge.svg?branch=main)
-
 Motor de conteúdo em N8N self-hosted que transforma eventos do GitHub e métricas semanais em rascunhos de post pt-BR com imagem, passa por aprovação humana no Discord e só então "publica" no LinkedIn, em dry-run por padrão.
 
 ![cobertura workflows](https://img.shields.io/badge/coverage%20workflows-96.8%25-brightgreen)
@@ -25,7 +23,7 @@ Projeto 5 do portfólio, por Tadeu Sousa.
 - **Solução:** workflows N8N em queue mode recebem o evento, geram o rascunho via LLM, renderizam um diagrama Mermaid ou card SVG e enviam o preview ao Discord. Nada sai sem um clique de aprovação.
 - **Diferencial técnico:** aprovação por link assinado (HMAC) preso à execução, à decisão, à revisão e ao corpo do rascunho; o caminho até o LinkedIn é protegido por teste de grafo com mutações.
 - **O que foi medido:** 227 testes e cobertura de 96,8% / 99,05% / 98,06% (workflows, renderer, stubs), medidos localmente em 2026-12-17.
-- **Honestidade:** nada foi implantado nem publicado; o CI do GitHub está verde na `main`, mas não há deploy nem publicação reais (veja "Estado e limitações").
+- **Honestidade:** nada foi implantado nem publicado; o CI do GitHub roda na `main`, mas não há deploy nem publicação reais (veja "Estado e limitações").
 
 ## Destaques de engenharia
 
